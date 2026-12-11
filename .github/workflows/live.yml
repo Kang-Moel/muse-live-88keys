@@ -199,12 +199,30 @@ jobs:
               # menaruh semua .mp3 di depan .m4a — tanpa sort ini urutan
               # rotasi rusak: satu file .mp3 menyalip semua .m4a).
               mapfile -t auds < <(printf '%s\n' "${auds[@]}" | LC_ALL=C sort)
+              # Saring pola glob yang tidak ketemu file-nya, lalu urutkan nama.
+              vids_ok=(); for v in "${vids[@]}"; do [ -f "$v" ] && vids_ok+=("$v"); done; vids=("${vids_ok[@]}")
+              mapfile -t vids < <(printf '%s\n' "${vids[@]}" | LC_ALL=C sort)
               [ "${#vids[@]}" -ge 1 ] || { echo "::error::tidak ada file visual (video) di ready/"; exit 1; }
               [ "${#auds[@]}" -ge 1 ] || { echo "::error::tidak ada file audio di ready/"; exit 1; }
-              printf '%s\n' "${vids[0]}" > /tmp/main_file.txt
+              # Visual per sesi (target audiens Amerika): sesi 20:00 WIB = pagi
+              # di AS -> visual pagi; sesi 09:00 WIB = malam di AS -> visual
+              # malam. Penanda nama file: *pagi*/*morning* dan *malam*/*night*
+              # (bebas huruf besar-kecil). Kalau file penandanya belum ada,
+              # pakai video pertama urutan nama (perilaku lama, aman).
+              SESS=$(( ( ($(date +%s) + 25200) % 86400) / 3600 >= 15 ? 1 : 0 ))
+              VIS="${vids[0]}"
+              for v in "${vids[@]}"; do
+                lv=$(printf '%s' "$v" | tr '[:upper:]' '[:lower:]')
+                if [ "$SESS" = "1" ]; then
+                  case "$lv" in *pagi*|*morning*) VIS="$v"; break;; esac
+                else
+                  case "$lv" in *malam*|*night*) VIS="$v"; break;; esac
+                fi
+              done
+              printf '%s\n' "$VIS" > /tmp/main_file.txt
               printf '%s\n' "${auds[@]}" > /tmp/audio_files.txt
-              echo "Visual: ${vids[0]} | Audio (${#auds[@]} file): ${auds[*]}"
-              probe "${vids[0]}"
+              echo "Visual (sesi $SESS): $VIS | Audio (${#auds[@]} file): ${auds[*]}"
+              probe "$VIS"
               ;;
             playlist)
               PL="$(ls media/playlists/*.txt 2>/dev/null | head -n1 || true)"
