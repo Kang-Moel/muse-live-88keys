@@ -516,11 +516,17 @@ jobs:
               # terbukti tidak mengulang — pelajaran KM LiveStudio), baru di-loop.
               mapfile -t AUDLIST < /tmp/audio_files.txt
               if [ "$ROTATE" = "true" ] && [ "${#AUDLIST[@]}" -gt 1 ]; then
-                # Rotasi harian: satu file audio per hari, bergilir menurut
-                # tanggal WIB (epoch + 7 jam). File terurut nama (audio-01, 02, ...).
-                IDX=$(( ( ($(date +%s) + 25200) / 86400 + ROT_OFFSET ) % ${#AUDLIST[@]} ))
+                # Rotasi per sesi (kayak Hallway): sesi 09:00 dan 20:00 WIB
+                # beda audio, maju satu tiap sesi, tidak pernah repeat
+                # berurutan. SESS 0 = sesi pagi WIB, 1 = sesi malam WIB.
+                # (Tanpa tukar-slot gender Hallway: audio Sax tidak beridentitas
+                # slot, dan rumus tukar itu bikin repeat saat pool cuma 2.)
+                # File terurut nama (Audio-01, Audio-02, ...).
+                DAY=$(( ($(date +%s) + 25200) / 86400 ))
+                SESS=$(( ( ($(date +%s) + 25200) % 86400) / 3600 >= 15 ? 1 : 0 ))
+                IDX=$(( (2 * DAY + SESS + ROT_OFFSET) % ${#AUDLIST[@]} ))
                 AUDIO="${AUDLIST[$IDX]}"
-                echo "Rotasi harian: hari ini memakai audio index $IDX -> $AUDIO"
+                echo "Rotasi per sesi: sesi $SESS memakai audio index $IDX -> $AUDIO"
               elif [ "${#AUDLIST[@]}" -eq 1 ]; then
                 AUDIO="${AUDLIST[0]}"
               else
